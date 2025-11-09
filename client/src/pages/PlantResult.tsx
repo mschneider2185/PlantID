@@ -32,19 +32,46 @@ export default function PlantResult() {
   const plantId = params.id;
   const [isSaved, setIsSaved] = useState(false);
 
-  const { data: plantData, isLoading } = useQuery<PlantIdentification>({
+  const { data: plantData, isLoading, isError } = useQuery<PlantIdentification>({
     queryKey: ["/api/plants", plantId],
+    queryFn: async () => {
+      const response = await fetch(`/api/plants/${plantId}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch plant");
+      }
+      return response.json();
+    },
     enabled: !!plantId,
   });
 
-  if (isLoading || !plantData) {
+  if (isLoading) {
     return <LoadingOverlay message="Loading plant information..." />;
   }
 
-  const care = plantData.care as any;
-  const soil = plantData.soil as any;
-  const companions = (plantData.companions as any[]) || [];
-  const avoid = (plantData.avoid as any[]) || [];
+  if (isError || !plantData) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <p className="text-lg text-muted-foreground">Failed to load plant information</p>
+          <Button onClick={() => setLocation("/")}>Go Home</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const care = plantData.care as {
+    watering: string;
+    sunlight: string;
+    temperature: string;
+    humidity: string;
+  };
+  const soil = plantData.soil as {
+    type: string;
+    ph: string;
+    components: string[];
+  };
+  const companions = (plantData.companions as { name: string }[]) || [];
+  const avoid = (plantData.avoid as { name: string }[]) || [];
 
   return (
     <div className="min-h-screen bg-background">
