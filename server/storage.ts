@@ -1,37 +1,38 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { type PlantIdentification, type InsertPlantIdentification } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createPlantIdentification(plant: InsertPlantIdentification): Promise<PlantIdentification>;
+  getAllPlantIdentifications(): Promise<PlantIdentification[]>;
+  getPlantIdentification(id: string): Promise<PlantIdentification | undefined>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private plants: Map<string, PlantIdentification>;
 
   constructor() {
-    this.users = new Map();
+    this.plants = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async createPlantIdentification(insertPlant: InsertPlantIdentification): Promise<PlantIdentification> {
+    const id = randomUUID();
+    const plant: PlantIdentification = {
+      ...insertPlant,
+      id,
+      identifiedAt: new Date(),
+    };
+    this.plants.set(id, plant);
+    return plant;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
+  async getAllPlantIdentifications(): Promise<PlantIdentification[]> {
+    return Array.from(this.plants.values()).sort(
+      (a, b) => b.identifiedAt.getTime() - a.identifiedAt.getTime()
     );
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async getPlantIdentification(id: string): Promise<PlantIdentification | undefined> {
+    return this.plants.get(id);
   }
 }
 
