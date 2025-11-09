@@ -1,13 +1,123 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import multer from "multer";
+import OpenAI from "openai";
+import { plantAnalysisRequestSchema, insertPlantIdentificationSchema } from "@shared/schema";
+
+const upload = multer({ storage: multer.memoryStorage() });
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  app.post("/api/analyze-plant", upload.single("image"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No image file provided" });
+      }
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+      const base64Image = req.file.buffer.toString("base64");
+      const imageDataUrl = `data:${req.file.mimetype};base64,${base64Image}`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `Analyze this plant image and provide detailed information in the following JSON format:
+{
+  "commonName": "Common plant name",
+  "scientificName": "Scientific name (genus species)",
+  "difficulty": "easy" | "moderate" | "challenging",
+  "care": {
+    "watering": "Description of watering needs",
+    "sunlight": "Description of light requirements",
+    "temperature": "Temperature range in °F and °C",
+    "humidity": "Humidity percentage or description"
+  },
+  "soil": {
+    "type": "Description of ideal soil type",
+    "ph": "pH range (e.g., 5.5-7.0)",
+    "components": ["List", "of", "soil", "components"]
+  },
+  "companions": [
+    {"name": "Companion plant 1"},
+    {"name": "Companion plant 2"}
+  ],
+  "avoid": [
+    {"name": "Plant to avoid 1"},
+    {"name": "Plant to avoid 2"}
+  ]
+}
+
+Provide accurate, helpful information for plant care. If you cannot identify the plant with confidence, make your best educated guess based on visible characteristics.`,
+              },
+              {
+                type: "image_url",
+                image_url: {
+                  url: imageDataUrl,
+                },
+              },
+            ],
+          },
+        ],
+        max_tokens: 1500,
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ error: "Failed to get response from AI" });
+      }
+
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        return res.status(500).json({ error: "Failed to parse AI response" });
+      }
+
+      const plantData = JSON.parse(jsonMatch[0]);
+
+      const plantIdentification = await storage.createPlantIdentification({
+        commonName: plantData.commonName,
+        scientificName: plantData.scientificName,
+        difficulty: plantData.difficulty,
+        imageUrl: imageDataUrl,
+        care: plantData.care,
+        soil: plantData.soil,
+        companions: plantData.companions,
+        avoid: plantData.avoid,
+      });
+
+      res.json(plantIdentification);
+    } catch (error) {
+      console.error("Error analyzing plant:", error);
+      res.status(500).json({ error: "Failed to analyze plant image" });
+    }
+  });
+
+  app.get("/api/plants", async (_req, res) => {
+    try {
+      const plants = await storage.getAllPlantIdentifications();
+      res.json(plants);
+    } catch (error) {
+      console.error("Error fetching plants:", error);
+      res.status(500).json({ error: "Failed to fetch plant identifications" });
+    }
+  });
+
+  app.get("/api/plants/:id", async (req, res) => {
+    try {
+      const plant = await storage.getPlantIdentification(req.params.id);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+      res.json(plant);
+    } catch (error) {
+      console.error("Error fetching plant:", error);
+      res.status(500).json({ error: "Failed to fetch plant" });
+    }
+  });
 
   const httpServer = createServer(app);
 
