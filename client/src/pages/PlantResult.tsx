@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import CareMetricCard from "@/components/CareMetricCard";
 import CompanionPlantCard from "@/components/CompanionPlantCard";
 import DifficultyBadge from "@/components/DifficultyBadge";
+import LoadingOverlay from "@/components/LoadingOverlay";
 import {
   ArrowLeft,
   Droplets,
@@ -13,7 +14,6 @@ import {
   Thermometer,
   Wind,
   Leaf,
-  ChevronDown,
   Share2,
   Bookmark,
 } from "lucide-react";
@@ -23,38 +23,28 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import type { PlantIdentification } from "@shared/schema";
 import monsteraImg from "@assets/generated_images/Monstera_plant_example_photo_52b890ed.png";
-import snakeImg from "@assets/generated_images/Snake_plant_example_photo_e8550a5e.png";
-import pothosImg from "@assets/generated_images/Pothos_plant_example_photo_ab6c7758.png";
 
 export default function PlantResult() {
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const plantId = params.id;
   const [isSaved, setIsSaved] = useState(false);
 
-  const plantData = {
-    commonName: "Monstera Deliciosa",
-    scientificName: "Monstera deliciosa",
-    difficulty: "easy" as const,
-    image: monsteraImg,
-    care: {
-      watering: "Once a week",
-      sunlight: "Bright indirect light",
-      temperature: "65-80°F (18-27°C)",
-      humidity: "60-80%",
-    },
-    soil: {
-      type: "Well-draining potting mix",
-      ph: "5.5-7.0",
-      components: ["Peat moss", "Perlite", "Orchid bark"],
-    },
-    companions: [
-      { name: "Pothos", image: pothosImg },
-      { name: "Snake Plant", image: snakeImg },
-    ],
-    avoid: [
-      { name: "Peace Lily", image: monsteraImg },
-    ],
-  };
+  const { data: plantData, isLoading } = useQuery<PlantIdentification>({
+    queryKey: ["/api/plants", plantId],
+    enabled: !!plantId,
+  });
+
+  if (isLoading || !plantData) {
+    return <LoadingOverlay message="Loading plant information..." />;
+  }
+
+  const care = plantData.care as any;
+  const soil = plantData.soil as any;
+  const companions = (plantData.companions as any[]) || [];
+  const avoid = (plantData.avoid as any[]) || [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -87,7 +77,7 @@ export default function PlantResult() {
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-8">
         <div className="rounded-2xl overflow-hidden shadow-lg" data-testid="container-plant-image">
           <img
-            src={plantData.image}
+            src={plantData.imageUrl}
             alt={plantData.commonName}
             className="w-full h-64 md:h-96 object-cover"
           />
@@ -102,16 +92,16 @@ export default function PlantResult() {
               {plantData.scientificName}
             </p>
           </div>
-          <DifficultyBadge level={plantData.difficulty} />
+          <DifficultyBadge level={plantData.difficulty as "easy" | "moderate" | "challenging"} />
         </div>
 
         <div>
           <h2 className="text-xl font-semibold mb-4">Care Requirements</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <CareMetricCard icon={Droplets} label="Watering" value={plantData.care.watering} />
-            <CareMetricCard icon={Sun} label="Sunlight" value={plantData.care.sunlight} />
-            <CareMetricCard icon={Thermometer} label="Temperature" value={plantData.care.temperature} />
-            <CareMetricCard icon={Wind} label="Humidity" value={plantData.care.humidity} />
+            <CareMetricCard icon={Droplets} label="Watering" value={care.watering} />
+            <CareMetricCard icon={Sun} label="Sunlight" value={care.sunlight} />
+            <CareMetricCard icon={Thermometer} label="Temperature" value={care.temperature} />
+            <CareMetricCard icon={Wind} label="Humidity" value={care.humidity} />
           </div>
         </div>
 
@@ -128,14 +118,14 @@ export default function PlantResult() {
                 <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground mb-2">
                   Soil Type
                 </p>
-                <p>{plantData.soil.type}</p>
+                <p>{soil.type}</p>
               </div>
               <div>
                 <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground mb-2">
                   pH Level
                 </p>
                 <div className="space-y-2">
-                  <p className="font-medium">{plantData.soil.ph}</p>
+                  <p className="font-medium">{soil.ph}</p>
                   <div className="h-2 bg-muted rounded-full overflow-hidden">
                     <div
                       className="h-full bg-primary rounded-full"
@@ -154,7 +144,7 @@ export default function PlantResult() {
                   Recommended Mix
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {plantData.soil.components.map((component) => (
+                  {soil.components?.map((component: string) => (
                     <Badge key={component} variant="secondary">
                       {component}
                     </Badge>
@@ -165,35 +155,39 @@ export default function PlantResult() {
           </AccordionItem>
         </Accordion>
 
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold">Companion Plants</h2>
-          <p className="text-muted-foreground">Plants that thrive together</p>
-          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-4">
-            {plantData.companions.map((plant) => (
-              <CompanionPlantCard
-                key={plant.name}
-                name={plant.name}
-                imageUrl={plant.image}
-                relationship="companion"
-              />
-            ))}
+        {companions.length > 0 && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-semibold">Companion Plants</h2>
+            <p className="text-muted-foreground">Plants that thrive together</p>
+            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-4">
+              {companions.map((plant: any) => (
+                <CompanionPlantCard
+                  key={plant.name}
+                  name={plant.name}
+                  imageUrl={monsteraImg}
+                  relationship="companion"
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
-        <div className="space-y-4 pb-8">
-          <h2 className="text-xl font-semibold">Plants to Avoid</h2>
-          <p className="text-muted-foreground">May compete for resources</p>
-          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-4">
-            {plantData.avoid.map((plant) => (
-              <CompanionPlantCard
-                key={plant.name}
-                name={plant.name}
-                imageUrl={plant.image}
-                relationship="avoid"
-              />
-            ))}
+        {avoid.length > 0 && (
+          <div className="space-y-4 pb-8">
+            <h2 className="text-xl font-semibold">Plants to Avoid</h2>
+            <p className="text-muted-foreground">May compete for resources</p>
+            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-4">
+              {avoid.map((plant: any) => (
+                <CompanionPlantCard
+                  key={plant.name}
+                  name={plant.name}
+                  imageUrl={monsteraImg}
+                  relationship="avoid"
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </main>
     </div>
   );

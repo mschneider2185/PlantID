@@ -1,23 +1,48 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
 import CameraUpload from "@/components/CameraUpload";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import { Button } from "@/components/ui/button";
 import { Leaf, Moon, Sun } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import heroImage from "@assets/generated_images/Hero_botanical_illustration_background_7408b0dc.png";
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const { toast } = useToast();
+
+  const analyzePlantMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await fetch("/api/analyze-plant", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to analyze plant");
+      }
+
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setLocation(`/result/${data.id}`);
+    },
+    onError: () => {
+      toast({
+        title: "Analysis Failed",
+        description: "Could not analyze the plant image. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleImageCapture = (file: File) => {
-    console.log("Image captured:", file.name);
-    setIsAnalyzing(true);
-    setTimeout(() => {
-      setIsAnalyzing(false);
-      setLocation("/result");
-    }, 2000);
+    analyzePlantMutation.mutate(file);
   };
 
   const toggleTheme = () => {
@@ -28,7 +53,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen relative">
-      {isAnalyzing && <LoadingOverlay message="Analyzing your plant..." />}
+      {analyzePlantMutation.isPending && <LoadingOverlay message="Analyzing your plant..." />}
       
       <div className="absolute inset-0 z-0">
         <img
