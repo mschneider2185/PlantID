@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import CameraUpload from "@/components/CameraUpload";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import { Button } from "@/components/ui/button";
-import { Leaf, Moon, Sun } from "lucide-react";
+import { Leaf, Moon, Sun, History } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import heroImage from "@assets/generated_images/Hero_botanical_illustration_background_7408b0dc.png";
 
@@ -70,18 +70,28 @@ export default function Home() {
             <Leaf className="h-7 w-7 text-primary" />
             <h1 className="text-xl font-semibold font-serif">PlantID</h1>
           </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={toggleTheme}
-            data-testid="button-theme-toggle"
-          >
-            {theme === "light" ? (
-              <Moon className="h-5 w-5" />
-            ) : (
-              <Sun className="h-5 w-5" />
-            )}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => setLocation("/history")}
+              data-testid="button-history"
+            >
+              <History className="h-5 w-5" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={toggleTheme}
+              data-testid="button-theme-toggle"
+            >
+              {theme === "light" ? (
+                <Moon className="h-5 w-5" />
+              ) : (
+                <Sun className="h-5 w-5" />
+              )}
+            </Button>
+          </div>
         </header>
 
         <main className="flex-1 flex flex-col items-center justify-center px-4 pb-20">
