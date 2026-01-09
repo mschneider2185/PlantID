@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import multer from "multer";
 import OpenAI from "openai";
-import { plantAnalysisRequestSchema, insertPlantIdentificationSchema, plantUpdateSchema } from "@shared/schema";
+import { plantAnalysisRequestSchema, insertPlantIdentificationSchema, plantUpdateSchema, insertCareActivitySchema } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -253,6 +253,60 @@ If the plant name is not recognized, make your best guess for a plant with a sim
     } catch (error) {
       console.error("Error deleting plant:", error);
       res.status(500).json({ error: "Failed to delete plant" });
+    }
+  });
+
+  app.get("/api/plants/:id/care-activities", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plantId = req.params.id;
+      const plant = await storage.getPlantIdentificationByIdAndUser(plantId, userId);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+      const activities = await storage.getCareActivitiesByPlant(plantId, userId);
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching care activities:", error);
+      res.status(500).json({ error: "Failed to fetch care activities" });
+    }
+  });
+
+  app.post("/api/plants/:id/care-activities", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plantId = req.params.id;
+      const plant = await storage.getPlantIdentificationByIdAndUser(plantId, userId);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+      const parsed = insertCareActivitySchema.safeParse({
+        ...req.body,
+        plantId,
+        userId,
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid activity data", details: parsed.error.errors });
+      }
+      const activity = await storage.createCareActivity(parsed.data);
+      res.json(activity);
+    } catch (error) {
+      console.error("Error creating care activity:", error);
+      res.status(500).json({ error: "Failed to create care activity" });
+    }
+  });
+
+  app.delete("/api/care-activities/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deleted = await storage.deleteCareActivity(req.params.id, userId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Activity not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting care activity:", error);
+      res.status(500).json({ error: "Failed to delete care activity" });
     }
   });
 
