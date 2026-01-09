@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import multer from "multer";
 import OpenAI from "openai";
-import { plantAnalysisRequestSchema, insertPlantIdentificationSchema, plantUpdateSchema, insertCareActivitySchema, insertGrowthEntrySchema } from "@shared/schema";
+import { plantAnalysisRequestSchema, insertPlantIdentificationSchema, plantUpdateSchema, insertCareActivitySchema, insertGrowthEntrySchema, insertJournalEntrySchema } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -369,6 +369,79 @@ If the plant name is not recognized, make your best guess for a plant with a sim
     } catch (error) {
       console.error("Error deleting growth entry:", error);
       res.status(500).json({ error: "Failed to delete growth entry" });
+    }
+  });
+
+  app.get("/api/plants/:id/journal", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plantId = req.params.id;
+      const entryType = req.query.type as string | undefined;
+      const plant = await storage.getPlantIdentificationByIdAndUser(plantId, userId);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+      const entries = await storage.getJournalEntriesByPlant(plantId, userId, entryType);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching journal entries:", error);
+      res.status(500).json({ error: "Failed to fetch journal entries" });
+    }
+  });
+
+  app.post("/api/plants/:id/journal", isAuthenticated, upload.single("image"), async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plantId = req.params.id;
+      const plant = await storage.getPlantIdentificationByIdAndUser(plantId, userId);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+
+      let imageUrl: string | undefined;
+      if (req.file) {
+        const base64Image = req.file.buffer.toString("base64");
+        imageUrl = `data:${req.file.mimetype};base64,${base64Image}`;
+      }
+
+      let details;
+      if (req.body.details) {
+        try {
+          details = typeof req.body.details === 'string' ? JSON.parse(req.body.details) : req.body.details;
+        } catch {
+          details = undefined;
+        }
+      }
+
+      const parsed = insertJournalEntrySchema.safeParse({
+        ...req.body,
+        plantId,
+        userId,
+        imageUrl,
+        details,
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid journal entry data", details: parsed.error.errors });
+      }
+      const entry = await storage.createJournalEntry(parsed.data);
+      res.json(entry);
+    } catch (error) {
+      console.error("Error creating journal entry:", error);
+      res.status(500).json({ error: "Failed to create journal entry" });
+    }
+  });
+
+  app.delete("/api/journal/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deleted = await storage.deleteJournalEntry(req.params.id, userId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Journal entry not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting journal entry:", error);
+      res.status(500).json({ error: "Failed to delete journal entry" });
     }
   });
 

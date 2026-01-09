@@ -1,4 +1,4 @@
-import { type PlantIdentification, type InsertPlantIdentification, plantIdentifications, users, type User, type UpsertUser, type CareActivity, type InsertCareActivity, careActivities, type GrowthEntry, type InsertGrowthEntry, growthEntries } from "@shared/schema";
+import { type PlantIdentification, type InsertPlantIdentification, plantIdentifications, users, type User, type UpsertUser, type CareActivity, type InsertCareActivity, careActivities, type GrowthEntry, type InsertGrowthEntry, growthEntries, type JournalEntry, type InsertJournalEntry, journalEntries } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
 
@@ -16,6 +16,9 @@ export interface IStorage {
   createGrowthEntry(entry: InsertGrowthEntry): Promise<GrowthEntry>;
   getGrowthEntriesByPlant(plantId: string, userId: string): Promise<GrowthEntry[]>;
   deleteGrowthEntry(id: string, userId: string): Promise<boolean>;
+  createJournalEntry(entry: InsertJournalEntry): Promise<JournalEntry>;
+  getJournalEntriesByPlant(plantId: string, userId: string, entryType?: string): Promise<JournalEntry[]>;
+  deleteJournalEntry(id: string, userId: string): Promise<boolean>;
 }
 
 class DatabaseStorage implements IStorage {
@@ -161,6 +164,45 @@ class DatabaseStorage implements IStorage {
         eq(growthEntries.userId, userId)
       ))
       .returning({ id: growthEntries.id });
+    return result.length > 0;
+  }
+
+  async createJournalEntry(entry: InsertJournalEntry): Promise<JournalEntry> {
+    const [created] = await db.insert(journalEntries)
+      .values({
+        ...entry,
+        recordedAt: entry.recordedAt || new Date(),
+      })
+      .returning();
+    return created;
+  }
+
+  async getJournalEntriesByPlant(plantId: string, userId: string, entryType?: string): Promise<JournalEntry[]> {
+    if (!userId || !plantId) {
+      return [];
+    }
+    const conditions = [
+      eq(journalEntries.plantId, plantId),
+      eq(journalEntries.userId, userId)
+    ];
+    if (entryType) {
+      conditions.push(eq(journalEntries.entryType, entryType));
+    }
+    return db.select().from(journalEntries)
+      .where(and(...conditions))
+      .orderBy(desc(journalEntries.recordedAt));
+  }
+
+  async deleteJournalEntry(id: string, userId: string): Promise<boolean> {
+    if (!userId) {
+      return false;
+    }
+    const result = await db.delete(journalEntries)
+      .where(and(
+        eq(journalEntries.id, id),
+        eq(journalEntries.userId, userId)
+      ))
+      .returning({ id: journalEntries.id });
     return result.length > 0;
   }
 }
