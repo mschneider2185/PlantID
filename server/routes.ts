@@ -318,7 +318,9 @@ If the plant name is not recognized, make your best guess for a plant with a sim
       
       const now = new Date();
       const plantStats = plants.map(plant => {
-        const plantActivities = activities.filter(a => a.plantId === plant.id);
+        const plantActivities = activities
+          .filter(a => a.plantId === plant.id)
+          .sort((a, b) => new Date(b.performedAt).getTime() - new Date(a.performedAt).getTime());
         
         const lastWatering = plantActivities.find(a => a.activityType === 'watering');
         const lastFertilizing = plantActivities.find(a => a.activityType === 'fertilizing');
