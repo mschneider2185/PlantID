@@ -3,8 +3,11 @@ import { pgTable, text, varchar, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export * from "./models/auth";
+
 export const plantIdentifications = pgTable("plant_identifications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id"),
   commonName: text("common_name").notNull(),
   scientificName: text("scientific_name").notNull(),
   difficulty: text("difficulty").notNull(),
@@ -18,6 +21,7 @@ export const plantIdentifications = pgTable("plant_identifications", {
 
 export const insertPlantIdentificationSchema = createInsertSchema(plantIdentifications).omit({
   id: true,
+  userId: true,
   identifiedAt: true,
 });
 

@@ -4,14 +4,17 @@ import { useMutation } from "@tanstack/react-query";
 import CameraUpload from "@/components/CameraUpload";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import { Button } from "@/components/ui/button";
-import { Leaf, Moon, Sun, History } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Leaf, Moon, Sun, History, LogIn, User } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import heroImage from "@assets/generated_images/Hero_botanical_illustration_background_7408b0dc.png";
 
 export default function Home() {
   const [, setLocation] = useLocation();
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const { toast } = useToast();
+  const { user, isLoading: authLoading, isAuthenticated } = useAuth();
 
   const analyzePlantMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -21,10 +24,11 @@ export default function Home() {
       const response = await fetch("/api/analyze-plant", {
         method: "POST",
         body: formData,
+        credentials: "include",
       });
 
       if (!response.ok) {
-        throw new Error("Failed to analyze plant");
+        throw new Error(`${response.status}: Failed to analyze plant`);
       }
 
       return response.json();
@@ -32,7 +36,18 @@ export default function Home() {
     onSuccess: (data) => {
       setLocation(`/result/${data.id}`);
     },
-    onError: () => {
+    onError: (error: Error) => {
+      if (error.message.includes("401")) {
+        toast({
+          title: "Session Expired",
+          description: "Please sign in again to continue.",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 1000);
+        return;
+      }
       toast({
         title: "Analysis Failed",
         description: "Could not analyze the plant image. Please try again.",
@@ -42,6 +57,14 @@ export default function Home() {
   });
 
   const handleImageCapture = (file: File) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Sign In Required",
+        description: "Please sign in to identify plants and save them to your collection.",
+        variant: "destructive",
+      });
+      return;
+    }
     analyzePlantMutation.mutate(file);
   };
 
@@ -70,15 +93,17 @@ export default function Home() {
             <Leaf className="h-7 w-7 text-primary" />
             <h1 className="text-xl font-semibold font-serif">PlantID</h1>
           </div>
-          <div className="flex gap-2">
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => setLocation("/history")}
-              data-testid="button-history"
-            >
-              <History className="h-5 w-5" />
-            </Button>
+          <div className="flex gap-2 items-center">
+            {isAuthenticated && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => setLocation("/history")}
+                data-testid="button-history"
+              >
+                <History className="h-5 w-5" />
+              </Button>
+            )}
             <Button
               size="icon"
               variant="ghost"
@@ -91,6 +116,33 @@ export default function Home() {
                 <Sun className="h-5 w-5" />
               )}
             </Button>
+            {!authLoading && (
+              isAuthenticated ? (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setLocation("/profile")}
+                  data-testid="button-profile"
+                >
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={user?.profileImageUrl || undefined} />
+                    <AvatarFallback>
+                      <User className="h-4 w-4" />
+                    </AvatarFallback>
+                  </Avatar>
+                </Button>
+              ) : (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => window.location.href = "/api/login"}
+                  data-testid="button-login"
+                >
+                  <LogIn className="h-4 w-4 mr-2" />
+                  Sign In
+                </Button>
+              )
+            )}
           </div>
         </header>
 

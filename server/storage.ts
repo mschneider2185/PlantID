@@ -1,39 +1,53 @@
-import { type PlantIdentification, type InsertPlantIdentification } from "@shared/schema";
-import { randomUUID } from "crypto";
+import { type PlantIdentification, type InsertPlantIdentification, plantIdentifications, users, type User, type UpsertUser } from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
-  createPlantIdentification(plant: InsertPlantIdentification): Promise<PlantIdentification>;
-  getAllPlantIdentifications(): Promise<PlantIdentification[]>;
-  getPlantIdentification(id: string): Promise<PlantIdentification | undefined>;
+  createPlantIdentification(plant: InsertPlantIdentification, userId: string): Promise<PlantIdentification>;
+  getPlantIdentificationsByUser(userId: string): Promise<PlantIdentification[]>;
+  getPlantIdentificationByIdAndUser(id: string, userId: string): Promise<PlantIdentification | undefined>;
+  updateUser(id: string, data: Partial<UpsertUser>): Promise<User>;
 }
 
-export class MemStorage implements IStorage {
-  private plants: Map<string, PlantIdentification>;
-
-  constructor() {
-    this.plants = new Map();
-  }
-
-  async createPlantIdentification(insertPlant: InsertPlantIdentification): Promise<PlantIdentification> {
-    const id = randomUUID();
-    const plant: PlantIdentification = {
-      ...insertPlant,
-      id,
-      identifiedAt: new Date(),
-    };
-    this.plants.set(id, plant);
+class DatabaseStorage implements IStorage {
+  async createPlantIdentification(insertPlant: InsertPlantIdentification, userId: string): Promise<PlantIdentification> {
+    if (!userId) {
+      throw new Error("User ID is required to create plant identification");
+    }
+    const [plant] = await db.insert(plantIdentifications)
+      .values({ ...insertPlant, userId })
+      .returning();
     return plant;
   }
 
-  async getAllPlantIdentifications(): Promise<PlantIdentification[]> {
-    return Array.from(this.plants.values()).sort(
-      (a, b) => b.identifiedAt.getTime() - a.identifiedAt.getTime()
-    );
+  async getPlantIdentificationsByUser(userId: string): Promise<PlantIdentification[]> {
+    if (!userId) {
+      return [];
+    }
+    return db.select().from(plantIdentifications)
+      .where(eq(plantIdentifications.userId, userId))
+      .orderBy(desc(plantIdentifications.identifiedAt));
   }
 
-  async getPlantIdentification(id: string): Promise<PlantIdentification | undefined> {
-    return this.plants.get(id);
+  async getPlantIdentificationByIdAndUser(id: string, userId: string): Promise<PlantIdentification | undefined> {
+    if (!userId) {
+      return undefined;
+    }
+    const [plant] = await db.select().from(plantIdentifications)
+      .where(and(
+        eq(plantIdentifications.id, id), 
+        eq(plantIdentifications.userId, userId)
+      ));
+    return plant;
+  }
+
+  async updateUser(id: string, data: Partial<UpsertUser>): Promise<User> {
+    const [user] = await db.update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, id))
+      .returning();
+    return user;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

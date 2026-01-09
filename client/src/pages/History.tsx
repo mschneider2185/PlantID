@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -5,17 +6,30 @@ import { Card } from "@/components/ui/card";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import DifficultyBadge from "@/components/DifficultyBadge";
 import { ArrowLeft, Calendar } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 import type { PlantIdentification } from "@shared/schema";
 
 export default function History() {
   const [, setLocation] = useLocation();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
 
   const { data: plants, isLoading } = useQuery<PlantIdentification[]>({
     queryKey: ["/api/plants"],
+    enabled: isAuthenticated,
   });
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      setLocation("/");
+    }
+  }, [authLoading, isAuthenticated, setLocation]);
+
+  if (authLoading || isLoading) {
     return <LoadingOverlay message="Loading your plants..." />;
+  }
+
+  if (!isAuthenticated) {
+    return null;
   }
 
   return (

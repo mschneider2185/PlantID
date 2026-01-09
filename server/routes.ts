@@ -4,12 +4,15 @@ import { storage } from "./storage";
 import multer from "multer";
 import OpenAI from "openai";
 import { plantAnalysisRequestSchema, insertPlantIdentificationSchema } from "@shared/schema";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 const upload = multer({ storage: multer.memoryStorage() });
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  app.post("/api/analyze-plant", upload.single("image"), async (req, res) => {
+  await setupAuth(app);
+  registerAuthRoutes(app);
+  app.post("/api/analyze-plant", isAuthenticated, upload.single("image"), async (req: any, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No image file provided" });
@@ -78,6 +81,7 @@ Provide accurate, helpful information for plant care. If you cannot identify the
 
       const plantData = JSON.parse(jsonMatch[0]);
 
+      const userId = req.user.claims.sub;
       const plantIdentification = await storage.createPlantIdentification({
         commonName: plantData.commonName,
         scientificName: plantData.scientificName,
@@ -87,7 +91,7 @@ Provide accurate, helpful information for plant care. If you cannot identify the
         soil: plantData.soil,
         companions: plantData.companions,
         avoid: plantData.avoid,
-      });
+      }, userId);
 
       res.json(plantIdentification);
     } catch (error) {
@@ -96,19 +100,33 @@ Provide accurate, helpful information for plant care. If you cannot identify the
     }
   });
 
-  app.get("/api/plants", async (_req, res) => {
+  app.get("/api/plants", isAuthenticated, async (req: any, res) => {
     try {
-      const plants = await storage.getAllPlantIdentifications();
+      const userId = req.user.claims.sub;
+      const plants = await storage.getPlantIdentificationsByUser(userId);
       res.json(plants);
     } catch (error) {
       console.error("Error fetching plants:", error);
       res.status(500).json({ error: "Failed to fetch plant identifications" });
     }
   });
-
-  app.get("/api/plants/:id", async (req, res) => {
+  
+  app.patch("/api/auth/user", isAuthenticated, async (req: any, res) => {
     try {
-      const plant = await storage.getPlantIdentification(req.params.id);
+      const userId = req.user.claims.sub;
+      const { firstName, lastName } = req.body;
+      const user = await storage.updateUser(userId, { firstName, lastName });
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  app.get("/api/plants/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plant = await storage.getPlantIdentificationByIdAndUser(req.params.id, userId);
       if (!plant) {
         return res.status(404).json({ error: "Plant not found" });
       }
