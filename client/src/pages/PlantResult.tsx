@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import CareMetricCard from "@/components/CareMetricCard";
 import CareActivitySection from "@/components/CareActivitySection";
+import GrowthTrackingSection from "@/components/GrowthTrackingSection";
 import DifficultyBadge from "@/components/DifficultyBadge";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import {
@@ -316,6 +317,8 @@ export default function PlantResult() {
         </Accordion>
 
         <CareActivitySection plantId={plantId!} />
+
+        <GrowthTrackingSection plantId={plantId!} />
       </main>
 
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
