@@ -65,7 +65,9 @@ export const insertCareActivitySchema = createInsertSchema(careActivities).omit(
   createdAt: true,
 }).extend({
   activityType: z.enum(activityTypes),
-  performedAt: z.coerce.date().optional(),
+  performedAt: z.union([z.date(), z.string().datetime()]).optional().transform((val) => 
+    val ? (typeof val === 'string' ? new Date(val) : val) : undefined
+  ),
 });
 
 export type InsertCareActivity = z.infer<typeof insertCareActivitySchema>;
