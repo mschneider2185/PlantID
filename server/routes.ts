@@ -33,6 +33,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 {
   "commonName": "Common plant name",
   "scientificName": "Scientific name (genus species)",
+  "description": "A detailed 2-3 sentence paragraph describing the plant's appearance, origin, growth habits, and any notable characteristics. Include information about leaf size, color, texture, and what makes this plant special for home or garden.",
   "difficulty": "easy" | "moderate" | "challenging",
   "care": {
     "watering": "Description of watering needs",
@@ -85,6 +86,7 @@ Provide accurate, helpful information for plant care. If you cannot identify the
       res.json({
         commonName: plantData.commonName,
         scientificName: plantData.scientificName,
+        description: plantData.description || null,
         difficulty: plantData.difficulty,
         imageUrl: imageDataUrl,
         care: plantData.care,
@@ -134,6 +136,7 @@ Provide accurate, helpful information for plant care. If you cannot identify the
 {
   "commonName": "Common plant name",
   "scientificName": "Scientific name (genus species)",
+  "description": "A detailed 2-3 sentence paragraph describing the plant's appearance, origin, growth habits, and any notable characteristics. Include information about leaf size, color, texture, and what makes this plant special for home or garden.",
   "difficulty": "easy" | "moderate" | "challenging",
   "care": {
     "watering": "Description of watering needs",

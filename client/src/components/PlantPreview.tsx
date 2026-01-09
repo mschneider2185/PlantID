@@ -40,6 +40,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 interface PlantData {
   commonName: string;
   scientificName: string;
+  description?: string | null;
   difficulty: string;
   imageUrl: string;
   care: {
@@ -175,9 +176,17 @@ export default function PlantPreview({ plantData, onRetry }: PlantPreviewProps) 
           <DifficultyBadge level={currentPlantData.difficulty as "easy" | "moderate" | "challenging"} />
         </div>
 
+        {currentPlantData.description && (
+          <div className="space-y-2">
+            <p className="text-foreground leading-relaxed" data-testid="text-plant-description">
+              {currentPlantData.description}
+            </p>
+          </div>
+        )}
+
         <div>
           <h2 className="text-xl font-semibold mb-4">Care Requirements</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <CareMetricCard icon={Droplets} label="Watering" value={care.watering} />
             <CareMetricCard icon={Sun} label="Sunlight" value={care.sunlight} />
             <CareMetricCard icon={Thermometer} label="Temperature" value={care.temperature} />
