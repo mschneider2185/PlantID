@@ -6,6 +6,8 @@ export interface IStorage {
   createPlantIdentification(plant: InsertPlantIdentification, userId: string): Promise<PlantIdentification>;
   getPlantIdentificationsByUser(userId: string): Promise<PlantIdentification[]>;
   getPlantIdentificationByIdAndUser(id: string, userId: string): Promise<PlantIdentification | undefined>;
+  updatePlantIdentification(id: string, userId: string, data: Partial<InsertPlantIdentification>): Promise<PlantIdentification | undefined>;
+  deletePlantIdentification(id: string, userId: string): Promise<boolean>;
   updateUser(id: string, data: Partial<UpsertUser>): Promise<User>;
 }
 
@@ -39,6 +41,33 @@ class DatabaseStorage implements IStorage {
         eq(plantIdentifications.userId, userId)
       ));
     return plant;
+  }
+
+  async updatePlantIdentification(id: string, userId: string, data: Partial<InsertPlantIdentification>): Promise<PlantIdentification | undefined> {
+    if (!userId) {
+      return undefined;
+    }
+    const [plant] = await db.update(plantIdentifications)
+      .set(data)
+      .where(and(
+        eq(plantIdentifications.id, id),
+        eq(plantIdentifications.userId, userId)
+      ))
+      .returning();
+    return plant;
+  }
+
+  async deletePlantIdentification(id: string, userId: string): Promise<boolean> {
+    if (!userId) {
+      return false;
+    }
+    const result = await db.delete(plantIdentifications)
+      .where(and(
+        eq(plantIdentifications.id, id),
+        eq(plantIdentifications.userId, userId)
+      ))
+      .returning({ id: plantIdentifications.id });
+    return result.length > 0;
   }
 
   async updateUser(id: string, data: Partial<UpsertUser>): Promise<User> {

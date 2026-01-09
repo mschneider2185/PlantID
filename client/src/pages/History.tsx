@@ -1,21 +1,55 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import DifficultyBadge from "@/components/DifficultyBadge";
-import { ArrowLeft, Calendar } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { PlantIdentification } from "@shared/schema";
 
 export default function History() {
   const [, setLocation] = useLocation();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { toast } = useToast();
 
   const { data: plants, isLoading } = useQuery<PlantIdentification[]>({
     queryKey: ["/api/plants"],
     enabled: isAuthenticated,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (plantId: string) => {
+      await apiRequest("DELETE", `/api/plants/${plantId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/plants"] });
+      toast({
+        title: "Plant Removed",
+        description: "The plant has been removed from your collection.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Failed to Remove",
+        description: "Could not remove the plant. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   useEffect(() => {
@@ -65,11 +99,13 @@ export default function History() {
             {plants.map((plant) => (
               <Card
                 key={plant.id}
-                className="overflow-hidden hover-elevate cursor-pointer"
-                onClick={() => setLocation(`/result/${plant.id}`)}
+                className="overflow-hidden"
                 data-testid={`card-plant-${plant.id}`}
               >
-                <div className="aspect-video relative">
+                <div 
+                  className="aspect-video relative cursor-pointer hover-elevate"
+                  onClick={() => setLocation(`/result/${plant.id}`)}
+                >
                   <img
                     src={plant.imageUrl}
                     alt={plant.commonName}
@@ -77,7 +113,10 @@ export default function History() {
                   />
                 </div>
                 <div className="p-4 space-y-3">
-                  <div>
+                  <div 
+                    className="cursor-pointer"
+                    onClick={() => setLocation(`/result/${plant.id}`)}
+                  >
                     <h3 className="font-serif font-semibold text-lg mb-1">
                       {plant.commonName}
                     </h3>
@@ -85,13 +124,45 @@ export default function History() {
                       {plant.scientificName}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <DifficultyBadge level={plant.difficulty as "easy" | "moderate" | "challenging"} />
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span>
-                        {new Date(plant.identifiedAt).toLocaleDateString()}
-                      </span>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Calendar className="h-3.5 w-3.5" />
+                        <span>
+                          {new Date(plant.identifiedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            onClick={(e) => e.stopPropagation()}
+                            data-testid={`button-delete-${plant.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Remove from Collection?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently remove <span className="font-semibold">{plant.commonName}</span> from your collection. This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => deleteMutation.mutate(plant.id)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              Remove
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
                     </div>
                   </div>
                 </div>

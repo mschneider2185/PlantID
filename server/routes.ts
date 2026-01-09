@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import multer from "multer";
 import OpenAI from "openai";
-import { plantAnalysisRequestSchema, insertPlantIdentificationSchema } from "@shared/schema";
+import { plantAnalysisRequestSchema, insertPlantIdentificationSchema, plantUpdateSchema } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -214,6 +214,40 @@ If the plant name is not recognized, make your best guess for a plant with a sim
     } catch (error) {
       console.error("Error fetching plant:", error);
       res.status(500).json({ error: "Failed to fetch plant" });
+    }
+  });
+
+  app.patch("/api/plants/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = plantUpdateSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid update data", details: parsed.error.errors });
+      }
+      
+      const plant = await storage.updatePlantIdentification(req.params.id, userId, parsed.data);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+      res.json(plant);
+    } catch (error) {
+      console.error("Error updating plant:", error);
+      res.status(500).json({ error: "Failed to update plant" });
+    }
+  });
+
+  app.delete("/api/plants/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deleted = await storage.deletePlantIdentification(req.params.id, userId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting plant:", error);
+      res.status(500).json({ error: "Failed to delete plant" });
     }
   });
 

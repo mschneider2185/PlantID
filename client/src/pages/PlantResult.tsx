@@ -1,8 +1,29 @@
 import { useState } from "react";
 import { useLocation, useParams } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import CareMetricCard from "@/components/CareMetricCard";
 import CompanionPlantCard from "@/components/CompanionPlantCard";
 import DifficultyBadge from "@/components/DifficultyBadge";
@@ -14,8 +35,8 @@ import {
   Thermometer,
   Wind,
   Leaf,
-  Share2,
-  Bookmark,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import {
   Accordion,
@@ -23,6 +44,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { PlantIdentification } from "@shared/schema";
 import monsteraImg from "@assets/generated_images/Monstera_plant_example_photo_52b890ed.png";
 
@@ -30,7 +53,10 @@ export default function PlantResult() {
   const [, setLocation] = useLocation();
   const params = useParams();
   const plantId = params.id;
-  const [isSaved, setIsSaved] = useState(false);
+  const { toast } = useToast();
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editCommonName, setEditCommonName] = useState("");
+  const [editScientificName, setEditScientificName] = useState("");
 
   const { data: plantData, isLoading, isError } = useQuery<PlantIdentification>({
     queryKey: ["/api/plants", plantId],
@@ -43,6 +69,65 @@ export default function PlantResult() {
     },
     enabled: !!plantId,
   });
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: { commonName: string; scientificName: string }) => {
+      const response = await apiRequest("PATCH", `/api/plants/${plantId}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/plants", plantId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/plants"] });
+      setShowEditDialog(false);
+      toast({
+        title: "Plant Updated",
+        description: "The plant details have been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Could not update the plant. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/plants/${plantId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/plants"] });
+      toast({
+        title: "Plant Removed",
+        description: "The plant has been removed from your collection.",
+      });
+      setLocation("/history");
+    },
+    onError: () => {
+      toast({
+        title: "Delete Failed",
+        description: "Could not remove the plant. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleOpenEdit = () => {
+    if (plantData) {
+      setEditCommonName(plantData.commonName);
+      setEditScientificName(plantData.scientificName);
+      setShowEditDialog(true);
+    }
+  };
+
+  const handleSaveEdit = () => {
+    updateMutation.mutate({
+      commonName: editCommonName,
+      scientificName: editScientificName,
+    });
+  };
 
   if (isLoading) {
     return <LoadingOverlay message="Loading plant information..." />;
@@ -86,17 +171,43 @@ export default function PlantResult() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div className="flex gap-2">
-            <Button variant="ghost" size="icon" data-testid="button-share">
-              <Share2 className="h-5 w-5" />
-            </Button>
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setIsSaved(!isSaved)}
-              data-testid="button-save"
+              onClick={handleOpenEdit}
+              data-testid="button-edit"
             >
-              <Bookmark className={`h-5 w-5 ${isSaved ? "fill-current" : ""}`} />
+              <Pencil className="h-5 w-5" />
             </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:text-destructive"
+                  data-testid="button-delete"
+                >
+                  <Trash2 className="h-5 w-5" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Remove from Collection?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will permanently remove <span className="font-semibold">{plantData.commonName}</span> from your collection. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => deleteMutation.mutate()}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Remove
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </div>
       </div>
@@ -216,6 +327,51 @@ export default function PlantResult() {
           </div>
         )}
       </main>
+
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Plant Details</DialogTitle>
+            <DialogDescription>
+              Update the name if the identification was incorrect.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="commonName">Common Name</Label>
+              <Input
+                id="commonName"
+                value={editCommonName}
+                onChange={(e) => setEditCommonName(e.target.value)}
+                placeholder="e.g., Monstera"
+                data-testid="input-common-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="scientificName">Scientific Name</Label>
+              <Input
+                id="scientificName"
+                value={editScientificName}
+                onChange={(e) => setEditScientificName(e.target.value)}
+                placeholder="e.g., Monstera deliciosa"
+                data-testid="input-scientific-name"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowEditDialog(false)} data-testid="button-cancel-edit">
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveEdit}
+              disabled={!editCommonName.trim() || !editScientificName.trim() || updateMutation.isPending}
+              data-testid="button-save-edit"
+            >
+              {updateMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import PlantPreview from "@/components/PlantPreview";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Leaf, Moon, Sun, History, LogIn, User } from "lucide-react";
+import { Leaf, Moon, Sun, FolderHeart, LogIn, User } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import heroImage from "@assets/generated_images/Hero_botanical_illustration_background_7408b0dc.png";
@@ -126,12 +126,13 @@ export default function Home() {
           <div className="flex gap-2 items-center">
             {isAuthenticated && (
               <Button
-                size="icon"
-                variant="ghost"
+                variant="outline"
+                size="sm"
                 onClick={() => setLocation("/history")}
-                data-testid="button-history"
+                data-testid="button-collection"
               >
-                <History className="h-5 w-5" />
+                <FolderHeart className="h-4 w-4 mr-2" />
+                My Collection
               </Button>
             )}
             <Button

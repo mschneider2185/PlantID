@@ -33,3 +33,13 @@ export const plantAnalysisRequestSchema = z.object({
 });
 
 export type PlantAnalysisRequest = z.infer<typeof plantAnalysisRequestSchema>;
+
+export const plantUpdateSchema = z.object({
+  commonName: z.string().min(1, "Common name is required").optional(),
+  scientificName: z.string().min(1, "Scientific name is required").optional(),
+}).refine(
+  (data) => data.commonName || data.scientificName,
+  { message: "At least one field must be provided" }
+);
+
+export type PlantUpdate = z.infer<typeof plantUpdateSchema>;
