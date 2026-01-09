@@ -105,6 +105,7 @@ export default function PlantPreview({ plantData, onRetry }: PlantPreviewProps) 
       setCurrentPlantData({
         ...data,
         imageUrl: currentPlantData.imageUrl,
+        healthAssessment: currentPlantData.healthAssessment,
       });
       setShowManualEntry(false);
       setManualPlantName("");
