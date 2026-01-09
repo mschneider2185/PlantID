@@ -11,6 +11,7 @@ export const plantIdentifications = pgTable("plant_identifications", {
   commonName: text("common_name").notNull(),
   scientificName: text("scientific_name").notNull(),
   description: text("description"),
+  healthAssessment: text("health_assessment"),
   difficulty: text("difficulty").notNull(),
   imageUrl: text("image_url").notNull(),
   care: jsonb("care").notNull(),

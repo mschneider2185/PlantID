@@ -27,6 +27,7 @@ import {
   Pencil,
   Check,
   X,
+  Heart,
 } from "lucide-react";
 import {
   Accordion,
@@ -41,6 +42,7 @@ interface PlantData {
   commonName: string;
   scientificName: string;
   description?: string | null;
+  healthAssessment?: string | null;
   difficulty: string;
   imageUrl: string;
   care: {
@@ -193,6 +195,22 @@ export default function PlantPreview({ plantData, onRetry }: PlantPreviewProps) 
             <CareMetricCard icon={Wind} label="Humidity" value={care.humidity} />
           </div>
         </div>
+
+        {currentPlantData.healthAssessment && (
+          <div className="rounded-lg border bg-card p-4" data-testid="card-health-assessment">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="p-1.5 rounded-md bg-green-500/10">
+                <Heart className="h-4 w-4 text-green-600" />
+              </div>
+              <span className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+                Current Health
+              </span>
+            </div>
+            <p className="text-sm text-foreground leading-relaxed">
+              {currentPlantData.healthAssessment}
+            </p>
+          </div>
+        )}
 
         <Accordion type="single" collapsible className="space-y-4">
           <AccordionItem value="soil" className="border rounded-lg px-4">
