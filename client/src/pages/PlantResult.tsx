@@ -25,7 +25,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import CareMetricCard from "@/components/CareMetricCard";
-import CompanionPlantCard from "@/components/CompanionPlantCard";
 import DifficultyBadge from "@/components/DifficultyBadge";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import {
@@ -48,7 +47,6 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { PlantIdentification } from "@shared/schema";
-import monsteraImg from "@assets/generated_images/Monstera_plant_example_photo_52b890ed.png";
 
 export default function PlantResult() {
   const [, setLocation] = useLocation();
@@ -156,8 +154,6 @@ export default function PlantResult() {
     ph: string;
     components: string[];
   };
-  const companions = (plantData.companions as { name: string }[]) || [];
-  const avoid = (plantData.avoid as { name: string }[]) || [];
 
   return (
     <div className="min-h-screen bg-background">
@@ -318,39 +314,6 @@ export default function PlantResult() {
           </AccordionItem>
         </Accordion>
 
-        {companions.length > 0 && (
-          <div className="space-y-4">
-            <h2 className="text-xl font-semibold">Companion Plants</h2>
-            <p className="text-muted-foreground">Plants that thrive together</p>
-            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-4">
-              {companions.map((plant: any) => (
-                <CompanionPlantCard
-                  key={plant.name}
-                  name={plant.name}
-                  imageUrl={monsteraImg}
-                  relationship="companion"
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {avoid.length > 0 && (
-          <div className="space-y-4 pb-8">
-            <h2 className="text-xl font-semibold">Plants to Avoid</h2>
-            <p className="text-muted-foreground">May compete for resources</p>
-            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-4">
-              {avoid.map((plant: any) => (
-                <CompanionPlantCard
-                  key={plant.name}
-                  name={plant.name}
-                  imageUrl={monsteraImg}
-                  relationship="avoid"
-                />
-              ))}
-            </div>
-          </div>
-        )}
       </main>
 
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
