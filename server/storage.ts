@@ -1,4 +1,4 @@
-import { type PlantIdentification, type InsertPlantIdentification, plantIdentifications, users, type User, type UpsertUser } from "@shared/schema";
+import { type PlantIdentification, type InsertPlantIdentification, plantIdentifications, users, type User, type UpsertUser, type CareActivity, type InsertCareActivity, careActivities } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
 
@@ -9,6 +9,9 @@ export interface IStorage {
   updatePlantIdentification(id: string, userId: string, data: Partial<InsertPlantIdentification>): Promise<PlantIdentification | undefined>;
   deletePlantIdentification(id: string, userId: string): Promise<boolean>;
   updateUser(id: string, data: Partial<UpsertUser>): Promise<User>;
+  createCareActivity(activity: InsertCareActivity): Promise<CareActivity>;
+  getCareActivitiesByPlant(plantId: string, userId: string): Promise<CareActivity[]>;
+  deleteCareActivity(id: string, userId: string): Promise<boolean>;
 }
 
 class DatabaseStorage implements IStorage {
@@ -76,6 +79,41 @@ class DatabaseStorage implements IStorage {
       .where(eq(users.id, id))
       .returning();
     return user;
+  }
+
+  async createCareActivity(activity: InsertCareActivity): Promise<CareActivity> {
+    const [created] = await db.insert(careActivities)
+      .values({
+        ...activity,
+        performedAt: activity.performedAt || new Date(),
+      })
+      .returning();
+    return created;
+  }
+
+  async getCareActivitiesByPlant(plantId: string, userId: string): Promise<CareActivity[]> {
+    if (!userId || !plantId) {
+      return [];
+    }
+    return db.select().from(careActivities)
+      .where(and(
+        eq(careActivities.plantId, plantId),
+        eq(careActivities.userId, userId)
+      ))
+      .orderBy(desc(careActivities.performedAt));
+  }
+
+  async deleteCareActivity(id: string, userId: string): Promise<boolean> {
+    if (!userId) {
+      return false;
+    }
+    const result = await db.delete(careActivities)
+      .where(and(
+        eq(careActivities.id, id),
+        eq(careActivities.userId, userId)
+      ))
+      .returning({ id: careActivities.id });
+    return result.length > 0;
   }
 }
 
