@@ -72,3 +72,28 @@ export const insertCareActivitySchema = createInsertSchema(careActivities).omit(
 
 export type InsertCareActivity = z.infer<typeof insertCareActivitySchema>;
 export type CareActivity = typeof careActivities.$inferSelect;
+
+export const growthEntries = pgTable("growth_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  plantId: varchar("plant_id").notNull().references(() => plantIdentifications.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull(),
+  imageUrl: text("image_url"),
+  heightCm: text("height_cm"),
+  spreadCm: text("spread_cm"),
+  leafCount: text("leaf_count"),
+  notes: text("notes"),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertGrowthEntrySchema = createInsertSchema(growthEntries).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  recordedAt: z.union([z.date(), z.string().datetime()]).optional().transform((val) => 
+    val ? (typeof val === 'string' ? new Date(val) : val) : undefined
+  ),
+});
+
+export type InsertGrowthEntry = z.infer<typeof insertGrowthEntrySchema>;
+export type GrowthEntry = typeof growthEntries.$inferSelect;
