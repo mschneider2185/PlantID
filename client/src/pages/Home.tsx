@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import CameraUpload from "@/components/CameraUpload";
 import LoadingOverlay from "@/components/LoadingOverlay";
+import PlantPreview from "@/components/PlantPreview";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Leaf, Moon, Sun, History, LogIn, User } from "lucide-react";
@@ -10,11 +11,32 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import heroImage from "@assets/generated_images/Hero_botanical_illustration_background_7408b0dc.png";
 
+interface PlantData {
+  commonName: string;
+  scientificName: string;
+  difficulty: string;
+  imageUrl: string;
+  care: {
+    watering: string;
+    sunlight: string;
+    temperature: string;
+    humidity: string;
+  };
+  soil: {
+    type: string;
+    ph: string;
+    components: string[];
+  };
+  companions: { name: string }[];
+  avoid: { name: string }[];
+}
+
 export default function Home() {
   const [, setLocation] = useLocation();
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const { toast } = useToast();
   const { user, isLoading: authLoading, isAuthenticated } = useAuth();
+  const [previewData, setPreviewData] = useState<PlantData | null>(null);
 
   const analyzePlantMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -33,8 +55,8 @@ export default function Home() {
 
       return response.json();
     },
-    onSuccess: (data) => {
-      setLocation(`/result/${data.id}`);
+    onSuccess: (data: PlantData) => {
+      setPreviewData(data);
     },
     onError: (error: Error) => {
       if (error.message.includes("401")) {
@@ -67,6 +89,14 @@ export default function Home() {
     }
     analyzePlantMutation.mutate(file);
   };
+
+  const handleRetry = () => {
+    setPreviewData(null);
+  };
+
+  if (previewData) {
+    return <PlantPreview plantData={previewData} onRetry={handleRetry} />;
+  }
 
   const toggleTheme = () => {
     const newTheme = theme === "light" ? "dark" : "light";

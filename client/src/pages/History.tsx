@@ -44,7 +44,7 @@ export default function History() {
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <h1 className="text-lg font-semibold">Plant History</h1>
+          <h1 className="text-lg font-semibold">My Collection</h1>
           <div className="w-9" />
         </div>
       </div>
@@ -52,9 +52,12 @@ export default function History() {
       <main className="max-w-4xl mx-auto px-4 py-6">
         {!plants || plants.length === 0 ? (
           <div className="text-center py-12" data-testid="container-empty-state">
-            <p className="text-muted-foreground mb-4">No plants identified yet</p>
+            <p className="text-muted-foreground mb-4">Your collection is empty</p>
+            <p className="text-sm text-muted-foreground mb-6">
+              Identify a plant and add it to your collection to start tracking
+            </p>
             <Button onClick={() => setLocation("/")} data-testid="button-identify-plant">
-              Identify Your First Plant
+              Identify a Plant
             </Button>
           </div>
         ) : (

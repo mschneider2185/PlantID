@@ -81,8 +81,8 @@ Provide accurate, helpful information for plant care. If you cannot identify the
 
       const plantData = JSON.parse(jsonMatch[0]);
 
-      const userId = req.user.claims.sub;
-      const plantIdentification = await storage.createPlantIdentification({
+      // Return analysis without saving - user must confirm before adding to collection
+      res.json({
         commonName: plantData.commonName,
         scientificName: plantData.scientificName,
         difficulty: plantData.difficulty,
@@ -91,12 +91,92 @@ Provide accurate, helpful information for plant care. If you cannot identify the
         soil: plantData.soil,
         companions: plantData.companions,
         avoid: plantData.avoid,
-      }, userId);
-
-      res.json(plantIdentification);
+      });
     } catch (error) {
       console.error("Error analyzing plant:", error);
       res.status(500).json({ error: "Failed to analyze plant image" });
+    }
+  });
+
+  // Save verified plant to collection
+  app.post("/api/plants", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const parsed = insertPlantIdentificationSchema.safeParse(req.body);
+      
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid plant data", details: parsed.error.errors });
+      }
+      
+      const plantIdentification = await storage.createPlantIdentification(parsed.data, userId);
+      res.json(plantIdentification);
+    } catch (error) {
+      console.error("Error saving plant:", error);
+      res.status(500).json({ error: "Failed to save plant to collection" });
+    }
+  });
+
+  // Lookup plant by name (for manual entry)
+  app.post("/api/lookup-plant", isAuthenticated, async (req: any, res) => {
+    try {
+      const { plantName } = req.body;
+      
+      if (!plantName || plantName.trim().length === 0) {
+        return res.status(400).json({ error: "Plant name is required" });
+      }
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: `Provide detailed care information for the plant "${plantName}" in the following JSON format:
+{
+  "commonName": "Common plant name",
+  "scientificName": "Scientific name (genus species)",
+  "difficulty": "easy" | "moderate" | "challenging",
+  "care": {
+    "watering": "Description of watering needs",
+    "sunlight": "Description of light requirements",
+    "temperature": "Temperature range in °F and °C",
+    "humidity": "Humidity percentage or description"
+  },
+  "soil": {
+    "type": "Description of ideal soil type",
+    "ph": "pH range (e.g., 5.5-7.0)",
+    "components": ["List", "of", "soil", "components"]
+  },
+  "companions": [
+    {"name": "Companion plant 1"},
+    {"name": "Companion plant 2"}
+  ],
+  "avoid": [
+    {"name": "Plant to avoid 1"},
+    {"name": "Plant to avoid 2"}
+  ]
+}
+
+If the plant name is not recognized, make your best guess for a plant with a similar name. Provide accurate, helpful information for plant care.`,
+          },
+        ],
+        max_tokens: 1500,
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ error: "Failed to get response from AI" });
+      }
+
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        return res.status(500).json({ error: "Failed to parse AI response" });
+      }
+
+      const plantData = JSON.parse(jsonMatch[0]);
+      res.json(plantData);
+    } catch (error) {
+      console.error("Error looking up plant:", error);
+      res.status(500).json({ error: "Failed to lookup plant information" });
     }
   });
 
