@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import multer from "multer";
 import OpenAI from "openai";
-import { plantAnalysisRequestSchema, insertPlantIdentificationSchema, plantUpdateSchema, insertCareActivitySchema } from "@shared/schema";
+import { plantAnalysisRequestSchema, insertPlantIdentificationSchema, plantUpdateSchema, insertCareActivitySchema, insertGrowthEntrySchema } from "@shared/schema";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 const upload = multer({ storage: multer.memoryStorage() });
@@ -307,6 +307,68 @@ If the plant name is not recognized, make your best guess for a plant with a sim
     } catch (error) {
       console.error("Error deleting care activity:", error);
       res.status(500).json({ error: "Failed to delete care activity" });
+    }
+  });
+
+  app.get("/api/plants/:id/growth-entries", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plantId = req.params.id;
+      const plant = await storage.getPlantIdentificationByIdAndUser(plantId, userId);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+      const entries = await storage.getGrowthEntriesByPlant(plantId, userId);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching growth entries:", error);
+      res.status(500).json({ error: "Failed to fetch growth entries" });
+    }
+  });
+
+  app.post("/api/plants/:id/growth-entries", isAuthenticated, upload.single("image"), async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plantId = req.params.id;
+      const plant = await storage.getPlantIdentificationByIdAndUser(plantId, userId);
+      if (!plant) {
+        return res.status(404).json({ error: "Plant not found" });
+      }
+
+      let imageUrl: string | undefined;
+      if (req.file) {
+        const base64Image = req.file.buffer.toString("base64");
+        imageUrl = `data:${req.file.mimetype};base64,${base64Image}`;
+      }
+
+      const parsed = insertGrowthEntrySchema.safeParse({
+        ...req.body,
+        plantId,
+        userId,
+        imageUrl,
+      });
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid growth entry data", details: parsed.error.errors });
+      }
+      const entry = await storage.createGrowthEntry(parsed.data);
+      res.json(entry);
+    } catch (error) {
+      console.error("Error creating growth entry:", error);
+      res.status(500).json({ error: "Failed to create growth entry" });
+    }
+  });
+
+  app.delete("/api/growth-entries/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const deleted = await storage.deleteGrowthEntry(req.params.id, userId);
+      if (!deleted) {
+        return res.status(404).json({ error: "Growth entry not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting growth entry:", error);
+      res.status(500).json({ error: "Failed to delete growth entry" });
     }
   });
 

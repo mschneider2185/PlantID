@@ -1,4 +1,4 @@
-import { type PlantIdentification, type InsertPlantIdentification, plantIdentifications, users, type User, type UpsertUser, type CareActivity, type InsertCareActivity, careActivities } from "@shared/schema";
+import { type PlantIdentification, type InsertPlantIdentification, plantIdentifications, users, type User, type UpsertUser, type CareActivity, type InsertCareActivity, careActivities, type GrowthEntry, type InsertGrowthEntry, growthEntries } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and } from "drizzle-orm";
 
@@ -13,6 +13,9 @@ export interface IStorage {
   getCareActivitiesByPlant(plantId: string, userId: string): Promise<CareActivity[]>;
   getCareActivitiesByUser(userId: string): Promise<CareActivity[]>;
   deleteCareActivity(id: string, userId: string): Promise<boolean>;
+  createGrowthEntry(entry: InsertGrowthEntry): Promise<GrowthEntry>;
+  getGrowthEntriesByPlant(plantId: string, userId: string): Promise<GrowthEntry[]>;
+  deleteGrowthEntry(id: string, userId: string): Promise<boolean>;
 }
 
 class DatabaseStorage implements IStorage {
@@ -124,6 +127,41 @@ class DatabaseStorage implements IStorage {
     return db.select().from(careActivities)
       .where(eq(careActivities.userId, userId))
       .orderBy(desc(careActivities.performedAt));
+  }
+
+  async createGrowthEntry(entry: InsertGrowthEntry): Promise<GrowthEntry> {
+    const [created] = await db.insert(growthEntries)
+      .values({
+        ...entry,
+        recordedAt: entry.recordedAt || new Date(),
+      })
+      .returning();
+    return created;
+  }
+
+  async getGrowthEntriesByPlant(plantId: string, userId: string): Promise<GrowthEntry[]> {
+    if (!userId || !plantId) {
+      return [];
+    }
+    return db.select().from(growthEntries)
+      .where(and(
+        eq(growthEntries.plantId, plantId),
+        eq(growthEntries.userId, userId)
+      ))
+      .orderBy(desc(growthEntries.recordedAt));
+  }
+
+  async deleteGrowthEntry(id: string, userId: string): Promise<boolean> {
+    if (!userId) {
+      return false;
+    }
+    const result = await db.delete(growthEntries)
+      .where(and(
+        eq(growthEntries.id, id),
+        eq(growthEntries.userId, userId)
+      ))
+      .returning({ id: growthEntries.id });
+    return result.length > 0;
   }
 }
 
