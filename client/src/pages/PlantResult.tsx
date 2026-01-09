@@ -27,6 +27,7 @@ import {
 import CareMetricCard from "@/components/CareMetricCard";
 import CareActivitySection from "@/components/CareActivitySection";
 import GrowthTrackingSection from "@/components/GrowthTrackingSection";
+import JournalSection from "@/components/JournalSection";
 import DifficultyBadge from "@/components/DifficultyBadge";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import {
@@ -319,6 +320,8 @@ export default function PlantResult() {
         <CareActivitySection plantId={plantId!} />
 
         <GrowthTrackingSection plantId={plantId!} />
+
+        <JournalSection plantId={plantId!} />
       </main>
 
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
