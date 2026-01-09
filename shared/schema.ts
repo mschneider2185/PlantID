@@ -97,3 +97,66 @@ export const insertGrowthEntrySchema = createInsertSchema(growthEntries).omit({
 
 export type InsertGrowthEntry = z.infer<typeof insertGrowthEntrySchema>;
 export type GrowthEntry = typeof growthEntries.$inferSelect;
+
+export const journalEntryTypes = ["environment_change", "health_issue", "treatment", "observation"] as const;
+export type JournalEntryType = typeof journalEntryTypes[number];
+
+export const journalEntries = pgTable("journal_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  plantId: varchar("plant_id").notNull().references(() => plantIdentifications.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull(),
+  entryType: text("entry_type").notNull(),
+  title: text("title"),
+  notes: text("notes"),
+  imageUrl: text("image_url"),
+  details: jsonb("details"),
+  recordedAt: timestamp("recorded_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+const environmentDetailsSchema = z.object({
+  location: z.string().optional(),
+  lightLevel: z.enum(["low", "medium", "bright", "direct"]).optional(),
+  temperatureNotes: z.string().optional(),
+  humidityNotes: z.string().optional(),
+});
+
+const healthIssueDetailsSchema = z.object({
+  symptom: z.string().optional(),
+  severity: z.enum(["mild", "moderate", "severe"]).optional(),
+  status: z.enum(["active", "monitoring", "resolved"]).optional(),
+  suspectedCause: z.string().optional(),
+});
+
+const treatmentDetailsSchema = z.object({
+  treatmentType: z.string().optional(),
+  productUsed: z.string().optional(),
+  linkedIssueId: z.string().optional(),
+  outcomeStatus: z.enum(["pending", "improved", "no_change", "worsened"]).optional(),
+});
+
+const observationDetailsSchema = z.object({
+  mood: z.enum(["thriving", "stable", "struggling"]).optional(),
+  tags: z.array(z.string()).optional(),
+});
+
+export const journalDetailsSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("environment_change"), ...environmentDetailsSchema.shape }),
+  z.object({ type: z.literal("health_issue"), ...healthIssueDetailsSchema.shape }),
+  z.object({ type: z.literal("treatment"), ...treatmentDetailsSchema.shape }),
+  z.object({ type: z.literal("observation"), ...observationDetailsSchema.shape }),
+]);
+
+export const insertJournalEntrySchema = createInsertSchema(journalEntries).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  entryType: z.enum(journalEntryTypes),
+  details: journalDetailsSchema.optional(),
+  recordedAt: z.union([z.date(), z.string().datetime()]).optional().transform((val) => 
+    val ? (typeof val === 'string' ? new Date(val) : val) : undefined
+  ),
+});
+
+export type InsertJournalEntry = z.infer<typeof insertJournalEntrySchema>;
+export type JournalEntry = typeof journalEntries.$inferSelect;
