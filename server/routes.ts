@@ -310,6 +310,64 @@ If the plant name is not recognized, make your best guess for a plant with a sim
     }
   });
 
+  app.get("/api/dashboard/stats", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const plants = await storage.getPlantIdentificationsByUser(userId);
+      const activities = await storage.getCareActivitiesByUser(userId);
+      
+      const now = new Date();
+      const plantStats = plants.map(plant => {
+        const plantActivities = activities.filter(a => a.plantId === plant.id);
+        
+        const lastWatering = plantActivities.find(a => a.activityType === 'watering');
+        const lastFertilizing = plantActivities.find(a => a.activityType === 'fertilizing');
+        const lastRepotting = plantActivities.find(a => a.activityType === 'repotting');
+        
+        const daysSinceWatering = lastWatering 
+          ? Math.floor((now.getTime() - new Date(lastWatering.performedAt).getTime()) / (1000 * 60 * 60 * 24))
+          : null;
+        const daysSinceFertilizing = lastFertilizing
+          ? Math.floor((now.getTime() - new Date(lastFertilizing.performedAt).getTime()) / (1000 * 60 * 60 * 24))
+          : null;
+        
+        const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        const recentActivities = plantActivities.filter(a => new Date(a.performedAt) > thirtyDaysAgo);
+        
+        return {
+          id: plant.id,
+          commonName: plant.commonName,
+          scientificName: plant.scientificName,
+          imageUrl: plant.imageUrl,
+          difficulty: plant.difficulty,
+          daysSinceWatering,
+          daysSinceFertilizing,
+          lastRepottingDate: lastRepotting ? lastRepotting.performedAt : null,
+          activitiesThisMonth: recentActivities.length,
+          totalActivities: plantActivities.length,
+        };
+      });
+      
+      const totalWaterings = activities.filter(a => a.activityType === 'watering').length;
+      const totalFertilizings = activities.filter(a => a.activityType === 'fertilizing').length;
+      const plantsNeedingWater = plantStats.filter(p => p.daysSinceWatering === null || p.daysSinceWatering >= 7).length;
+      
+      res.json({
+        plants: plantStats,
+        summary: {
+          totalPlants: plants.length,
+          totalActivities: activities.length,
+          totalWaterings,
+          totalFertilizings,
+          plantsNeedingWater,
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ error: "Failed to fetch dashboard stats" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

@@ -7,6 +7,7 @@ import Home from "@/pages/Home";
 import PlantResult from "@/pages/PlantResult";
 import History from "@/pages/History";
 import Profile from "@/pages/Profile";
+import Dashboard from "@/pages/Dashboard";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -16,6 +17,7 @@ function Router() {
       <Route path="/result/:id" component={PlantResult} />
       <Route path="/history" component={History} />
       <Route path="/profile" component={Profile} />
+      <Route path="/dashboard" component={Dashboard} />
       <Route component={NotFound} />
     </Switch>
   );

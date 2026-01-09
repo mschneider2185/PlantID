@@ -11,6 +11,7 @@ export interface IStorage {
   updateUser(id: string, data: Partial<UpsertUser>): Promise<User>;
   createCareActivity(activity: InsertCareActivity): Promise<CareActivity>;
   getCareActivitiesByPlant(plantId: string, userId: string): Promise<CareActivity[]>;
+  getCareActivitiesByUser(userId: string): Promise<CareActivity[]>;
   deleteCareActivity(id: string, userId: string): Promise<boolean>;
 }
 
@@ -114,6 +115,15 @@ class DatabaseStorage implements IStorage {
       ))
       .returning({ id: careActivities.id });
     return result.length > 0;
+  }
+
+  async getCareActivitiesByUser(userId: string): Promise<CareActivity[]> {
+    if (!userId) {
+      return [];
+    }
+    return db.select().from(careActivities)
+      .where(eq(careActivities.userId, userId))
+      .orderBy(desc(careActivities.performedAt));
   }
 }
 
