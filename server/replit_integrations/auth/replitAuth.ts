@@ -27,6 +27,11 @@ export function getSession() {
     ttl: sessionTtl,
     tableName: "sessions",
   });
+  
+  // Debug logging for session configuration
+  console.log("[Session Debug] Configuring session store with DATABASE_URL:", !!process.env.DATABASE_URL);
+  console.log("[Session Debug] SESSION_SECRET exists:", !!process.env.SESSION_SECRET);
+  
   return session({
     secret: process.env.SESSION_SECRET!,
     store: sessionStore,
@@ -34,7 +39,7 @@ export function getSession() {
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: true,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
       maxAge: sessionTtl,
     },
@@ -116,6 +121,33 @@ export async function setupAuth(app: Express) {
     passport.authenticate(`replitauth:${req.hostname}`, {
       successReturnToOrRedirect: "/",
       failureRedirect: "/api/login",
+    }, (err: any, user: any, info: any) => {
+      if (err) {
+        console.log("[Auth Debug] Callback error:", err);
+        return next(err);
+      }
+      if (!user) {
+        console.log("[Auth Debug] Callback - no user, info:", info);
+        return res.redirect("/api/login");
+      }
+      req.logIn(user, (loginErr) => {
+        if (loginErr) {
+          console.log("[Auth Debug] Login error:", loginErr);
+          return next(loginErr);
+        }
+        console.log("[Auth Debug] Login successful, user:", user?.claims?.sub);
+        console.log("[Auth Debug] Session ID after login:", req.sessionID);
+        
+        // Explicitly save session to ensure it's persisted
+        req.session.save((saveErr: any) => {
+          if (saveErr) {
+            console.log("[Auth Debug] Session save error:", saveErr);
+            return next(saveErr);
+          }
+          console.log("[Auth Debug] Session saved successfully");
+          return res.redirect("/");
+        });
+      });
     })(req, res, next);
   });
 
@@ -133,8 +165,16 @@ export async function setupAuth(app: Express) {
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
   const user = req.user as any;
+  
+  // Debug logging to diagnose session issues
+  console.log("[Auth Debug] Session ID:", req.sessionID);
+  console.log("[Auth Debug] isAuthenticated:", req.isAuthenticated());
+  console.log("[Auth Debug] User exists:", !!user);
+  console.log("[Auth Debug] User claims.sub:", user?.claims?.sub);
+  console.log("[Auth Debug] User expires_at:", user?.expires_at);
 
   if (!req.isAuthenticated() || !user.expires_at) {
+    console.log("[Auth Debug] Failing auth check - isAuthenticated:", req.isAuthenticated(), "expires_at:", user?.expires_at);
     return res.status(401).json({ message: "Unauthorized" });
   }
 
