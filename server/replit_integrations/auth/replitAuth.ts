@@ -18,6 +18,22 @@ const getOidcConfig = memoize(
   { maxAge: 3600 * 1000 }
 );
 
+// Compute the canonical production host from REPLIT_DOMAINS
+function getProductionHost(): string | undefined {
+  const replitDomains = process.env.REPLIT_DOMAINS;
+  if (!replitDomains) return undefined;
+  
+  const domains = replitDomains.split(",").map(d => d.trim());
+  // Prefer .replit.app domain for production
+  return domains.find(d => d.endsWith(".replit.app")) || domains[0];
+}
+
+const productionHost = getProductionHost();
+const isProduction = process.env.NODE_ENV === "production";
+
+console.log("[Auth Config] Production host:", productionHost || "not set");
+console.log("[Auth Config] Is production:", isProduction);
+
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
   const pgStore = connectPg(session);
@@ -28,9 +44,9 @@ export function getSession() {
     tableName: "sessions",
   });
   
-  // Debug logging for session configuration
   console.log("[Session Debug] Configuring session store with DATABASE_URL:", !!process.env.DATABASE_URL);
   console.log("[Session Debug] SESSION_SECRET exists:", !!process.env.SESSION_SECRET);
+  console.log("[Session Debug] Cookie domain:", productionHost || "not set (using default)");
   
   return session({
     secret: process.env.SESSION_SECRET!,
@@ -39,9 +55,11 @@ export function getSession() {
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isProduction,
       sameSite: "lax",
       maxAge: sessionTtl,
+      // Set domain to production host so cookie works across the same origin
+      ...(isProduction && productionHost && { domain: productionHost }),
     },
   });
 }
@@ -105,20 +123,47 @@ export async function setupAuth(app: Express) {
     }
   };
 
+  // Get the canonical host for auth - in production, always use the production host
+  const getAuthHost = (req: any): string => {
+    if (isProduction && productionHost) {
+      return productionHost;
+    }
+    return req.hostname;
+  };
+
   passport.serializeUser((user: Express.User, cb) => cb(null, user));
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
   app.get("/api/login", (req, res, next) => {
-    ensureStrategy(req.hostname);
-    passport.authenticate(`replitauth:${req.hostname}`, {
+    const authHost = getAuthHost(req);
+    
+    // In production, redirect to production host if we're on a different host
+    if (isProduction && productionHost && req.hostname !== productionHost) {
+      console.log("[Auth Debug] Redirecting login from", req.hostname, "to", productionHost);
+      return res.redirect(`https://${productionHost}/api/login`);
+    }
+    
+    ensureStrategy(authHost);
+    passport.authenticate(`replitauth:${authHost}`, {
       prompt: "login consent",
       scope: ["openid", "email", "profile", "offline_access"],
     })(req, res, next);
   });
 
   app.get("/api/callback", (req, res, next) => {
-    ensureStrategy(req.hostname);
-    passport.authenticate(`replitauth:${req.hostname}`, {
+    const authHost = getAuthHost(req);
+    
+    // In production, redirect to production host if we're on a different host
+    if (isProduction && productionHost && req.hostname !== productionHost) {
+      // Preserve query parameters when redirecting
+      const queryString = req.url.split('?')[1] || '';
+      const redirectUrl = `https://${productionHost}/api/callback${queryString ? '?' + queryString : ''}`;
+      console.log("[Auth Debug] Redirecting callback from", req.hostname, "to", productionHost);
+      return res.redirect(redirectUrl);
+    }
+    
+    ensureStrategy(authHost);
+    passport.authenticate(`replitauth:${authHost}`, {
       successReturnToOrRedirect: "/",
       failureRedirect: "/api/login",
     }, (err: any, user: any, info: any) => {
@@ -137,6 +182,7 @@ export async function setupAuth(app: Express) {
         }
         console.log("[Auth Debug] Login successful, user:", user?.claims?.sub);
         console.log("[Auth Debug] Session ID after login:", req.sessionID);
+        console.log("[Auth Debug] Hostname:", req.hostname);
         
         // Explicitly save session to ensure it's persisted
         req.session.save((saveErr: any) => {
@@ -152,11 +198,12 @@ export async function setupAuth(app: Express) {
   });
 
   app.get("/api/logout", (req, res) => {
+    const logoutHost = isProduction && productionHost ? productionHost : req.hostname;
     req.logout(() => {
       res.redirect(
         client.buildEndSessionUrl(config, {
           client_id: process.env.REPL_ID!,
-          post_logout_redirect_uri: `${req.protocol}://${req.hostname}`,
+          post_logout_redirect_uri: `https://${logoutHost}`,
         }).href
       );
     });
@@ -167,6 +214,7 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
   const user = req.user as any;
   
   // Debug logging to diagnose session issues
+  console.log("[Auth Debug] Request hostname:", req.hostname);
   console.log("[Auth Debug] Session ID:", req.sessionID);
   console.log("[Auth Debug] isAuthenticated:", req.isAuthenticated());
   console.log("[Auth Debug] User exists:", !!user);
