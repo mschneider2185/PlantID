@@ -26,6 +26,15 @@ export default function CameraUpload({ onImageCapture }: CameraUploadProps) {
 
   const isCameraSupported = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
+  const openStream = useCallback(async (stream: MediaStream) => {
+    streamRef.current = stream;
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+    }
+    setIsCameraOpen(true);
+  }, []);
+
   const startCamera = useCallback(async (facing: "environment" | "user" = facingMode) => {
     setCameraError(null);
 
@@ -39,21 +48,32 @@ export default function CameraUpload({ onImageCapture }: CameraUploadProps) {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
 
+      // Try exact facingMode first for reliable rear/front camera selection
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { exact: facing },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+          audio: false,
+        });
+        await openStream(stream);
+        return;
+      } catch {
+        // exact constraint failed - fall back to ideal
+      }
+
+      // Fallback: use ideal constraint (some devices only have one camera)
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: { ideal: facing },
+          facingMode: facing,
           width: { ideal: 1920 },
           height: { ideal: 1080 },
         },
         audio: false,
       });
-
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      setIsCameraOpen(true);
+      await openStream(stream);
     } catch (err: any) {
       console.error("Camera access error:", err);
       if (err.name === "NotAllowedError") {
@@ -64,7 +84,7 @@ export default function CameraUpload({ onImageCapture }: CameraUploadProps) {
         setCameraError("Could not access camera. Try uploading a photo instead.");
       }
     }
-  }, [facingMode]);
+  }, [facingMode, isCameraSupported, openStream]);
 
   useEffect(() => {
     return () => {
