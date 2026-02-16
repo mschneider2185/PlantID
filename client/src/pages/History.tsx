@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import DifficultyBadge from "@/components/DifficultyBadge";
-import { ArrowLeft, Calendar, Trash2 } from "lucide-react";
+import { ArrowLeft, Calendar, Trash2, RefreshCw } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -27,10 +27,20 @@ export default function History() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
 
-  const { data: plants, isLoading } = useQuery<PlantIdentification[]>({
+  const { data: plants, isLoading, isError, refetch } = useQuery<PlantIdentification[]>({
     queryKey: ["/api/plants"],
     enabled: isAuthenticated,
+    staleTime: 1000 * 60 * 2,
+    retry: 1,
+    refetchOnMount: "always",
   });
+
+  // Invalidate and refetch plants whenever auth state changes to authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      queryClient.invalidateQueries({ queryKey: ["/api/plants"] });
+    }
+  }, [isAuthenticated]);
 
   const deleteMutation = useMutation({
     mutationFn: async (plantId: string) => {
@@ -84,7 +94,23 @@ export default function History() {
       </div>
 
       <main className="max-w-4xl mx-auto px-4 py-6">
-        {!plants || plants.length === 0 ? (
+        {isError ? (
+          <div className="text-center py-12" data-testid="container-error-state">
+            <p className="text-muted-foreground mb-4">Could not load your collection</p>
+            <p className="text-sm text-muted-foreground mb-6">
+              Your session may have expired. Try refreshing or signing in again.
+            </p>
+            <div className="flex flex-col items-center gap-3">
+              <Button onClick={() => refetch()} className="gap-2" data-testid="button-retry">
+                <RefreshCw className="h-4 w-4" />
+                Try Again
+              </Button>
+              <Button variant="outline" onClick={() => { window.location.href = "/api/login"; }} data-testid="button-relogin">
+                Sign In Again
+              </Button>
+            </div>
+          </div>
+        ) : !plants || plants.length === 0 ? (
           <div className="text-center py-12" data-testid="container-empty-state">
             <p className="text-muted-foreground mb-4">Your collection is empty</p>
             <p className="text-sm text-muted-foreground mb-6">

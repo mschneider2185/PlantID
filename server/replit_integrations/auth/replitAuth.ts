@@ -44,10 +44,6 @@ export function getSession() {
     tableName: "sessions",
   });
   
-  console.log("[Session Debug] Configuring session store with DATABASE_URL:", !!process.env.DATABASE_URL);
-  console.log("[Session Debug] SESSION_SECRET exists:", !!process.env.SESSION_SECRET);
-  console.log("[Session Debug] Cookie domain:", productionHost || "not set (using default)");
-  
   return session({
     secret: process.env.SESSION_SECRET!,
     store: sessionStore,
@@ -58,8 +54,6 @@ export function getSession() {
       secure: isProduction,
       sameSite: "lax",
       maxAge: sessionTtl,
-      // Set domain to production host so cookie works across the same origin
-      ...(isProduction && productionHost && { domain: productionHost }),
     },
   });
 }
